@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Bed Pad — Caregiver Monitor</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Patient & Bed Header -->
+    <header class="top-header">
+      <div class="patient-info">
+        <div class="brand-tag">Smart Bed Pad Monitor</div>
+        <h1>Patient: Eleanor Vance</h1>
+        <p class="bed-meta">Bed: <strong>Room 204 &middot; Bed A</strong></p>
+      </div>
+      <div class="header-actions">
+        <button id="soundToggleBtn" class="btn btn-secondary" type="button" title="Enable audio alert beep">
+          Sound: Tap to Arm
+        </button>
+        <button id="calibrateBtn" class="btn btn-primary" type="button">
+          Calibrate
+        </button>
+      </div>
+    </header>
+
+    <!-- Overall Status Banner -->
+    <section id="statusBanner" class="status-banner status-normal" aria-live="polite">
+      <div class="banner-main">
+        <span class="banner-label">SYSTEM STATUS</span>
+        <strong id="bannerStatusText" class="banner-value">NORMAL</strong>
+        <span id="bannerSubtext" class="banner-subtext">Waiting for sensor readings...</span>
+      </div>
+      <div class="banner-meta">
+        <span id="onlineBadge" class="badge badge-offline">OFFLINE</span>
+        <span id="lastUpdateText" class="last-update">Last update: --</span>
+      </div>
+    </section>
+
+    <!-- Calibration Notice Bar -->
+    <div id="calibrationNotice" class="calibration-notice hidden" role="status">
+      Calibrating, keep patient still
+    </div>
+
+    <!-- Six Monitoring Cards -->
+    <main class="cards-grid">
+      <!-- 1. Overall Card -->
+      <article id="cardOverall" class="card">
+        <div class="card-header">
+          <h2>Overall</h2>
+          <span id="overallPill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div id="overallSummary" class="big-readout">Waiting for data</div>
+          <dl class="kv-list">
+            <div>
+              <dt>Device ID</dt>
+              <dd id="overallDeviceId">--</dd>
+            </div>
+            <div>
+              <dt>Wi-Fi Signal</dt>
+              <dd id="overallWifi">--</dd>
+            </div>
+            <div>
+              <dt>Unacknowledged Alerts</dt>
+              <dd id="overallUnackedCount">0</dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+
+      <!-- 2. FSR Pressure Card -->
+      <article id="cardFsr" class="card">
+        <div class="card-header">
+          <h2>FSR Pressure</h2>
+          <span id="fsrPill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div id="fsrStatusText" class="big-readout">NORMAL</div>
+          <div id="fsrCalibratingText" class="calibrating-inline hidden">
+            Calibrating, keep patient still
+          </div>
+          <div class="body-map" aria-label="4-zone pressure body map">
+            <div id="zone0" class="zone-block zone-empty">
+              <span class="zone-name">Left Shoulder</span>
+              <span class="zone-pct" id="zonePct0">--%</span>
+              <span class="zone-raw" id="zoneRaw0">Raw: --</span>
+            </div>
+            <div id="zone1" class="zone-block zone-empty">
+              <span class="zone-name">Right Shoulder</span>
+              <span class="zone-pct" id="zonePct1">--%</span>
+              <span class="zone-raw" id="zoneRaw1">Raw: --</span>
+            </div>
+            <div id="zone2" class="zone-block zone-empty">
+              <span class="zone-name">Left Pelvic</span>
+              <span class="zone-pct" id="zonePct2">--%</span>
+              <span class="zone-raw" id="zoneRaw2">Raw: --</span>
+            </div>
+            <div id="zone3" class="zone-block zone-empty">
+              <span class="zone-name">Right Pelvic</span>
+              <span class="zone-pct" id="zonePct3">--%</span>
+              <span class="zone-raw" id="zoneRaw3">Raw: --</span>
+            </div>
+          </div>
+          <div class="zone-legend">
+            <span><i class="dot dot-low"></i>&lt;25% Low</span>
+            <span><i class="dot dot-mid"></i>25–59% Light</span>
+            <span><i class="dot dot-ok"></i>60–130% Normal</span>
+            <span><i class="dot dot-high"></i>&gt;130% High</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Moisture Card -->
+      <article id="cardMoisture" class="card">
+        <div class="card-header">
+          <h2>Moisture</h2>
+          <span id="moisturePill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div id="moistureStatusText" class="big-readout">DRY</div>
+          <div class="moisture-channels">
+            <div class="channel-box">
+              <span class="channel-label">Zone 1 (Upper)</span>
+              <strong id="moistureCh0" class="channel-val">--</strong>
+            </div>
+            <div class="channel-box">
+              <span class="channel-label">Zone 2 (Lower)</span>
+              <strong id="moistureCh1" class="channel-val">--</strong>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Temperature Card -->
+      <article id="cardTemp" class="card">
+        <div class="card-header">
+          <h2>Temperature</h2>
+          <span id="tempPill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div id="tempValueText" class="big-readout">-- &deg;C</div>
+          <div class="chart-wrap">
+            <canvas id="tempChart"></canvas>
+          </div>
+          <p class="card-note">Surface temperature, not core body temperature</p>
+        </div>
+      </article>
+
+      <!-- 5. Piezo / Respiration Card -->
+      <article id="cardResp" class="card">
+        <div class="card-header">
+          <h2>Piezo / Respiration</h2>
+          <span id="respPill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div class="resp-top">
+            <div>
+              <span class="sub-label">Breaths / min</span>
+              <div id="respBpmText" class="big-readout">--</div>
+            </div>
+            <div class="movement-box">
+              <span class="sub-label">Movement</span>
+              <strong id="movementText" class="movement-val">--</strong>
+            </div>
+          </div>
+          <div class="activity-wrap">
+            <div class="activity-header">
+              <span>Signal Activity (Amplitude)</span>
+              <span id="respAmpText">0</span>
+            </div>
+            <div class="activity-track">
+              <div id="respAmpBar" class="activity-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <p class="card-note">Movement-based estimate, not medical grade</p>
+        </div>
+      </article>
+
+      <!-- 6. Diagnostics Card -->
+      <article id="cardDiag" class="card">
+        <div class="card-header">
+          <h2>Diagnostics</h2>
+          <span id="diagPill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="card-body">
+          <div id="diagStatusText" class="big-readout">ALL SENSORS OK</div>
+          <ul id="diagErrorsList" class="error-list">
+            <li class="no-errors">No active sensor faults.</li>
+          </ul>
+          <dl class="kv-list">
+            <div>
+              <dt>Connection</dt>
+              <dd id="diagConnection">--</dd>
+            </div>
+            <div>
+              <dt>RSSI</dt>
+              <dd id="diagRssi">--</dd>
+            </div>
+          </dl>
+        </div>
+      </article>
+    </main>
+
+    <!-- Alert Log Table -->
+    <section class="events-section card">
+      <div class="card-header">
+        <h2>Alert Log</h2>
+        <span id="eventsCount" class="pill pill-neutral">0 events</span>
+      </div>
+      <div class="table-scroll">
+        <table class="events-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Message</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="eventsTableBody">
+            <tr>
+              <td colspan="4" class="empty-row">No alerts recorded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
